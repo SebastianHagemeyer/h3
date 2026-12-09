@@ -1,0 +1,13 @@
+{
+  "name": "h3-tests",
+  "private": true,
+  "description": "Checks for H3's database setup. Not needed to host the site.",
+  "type": "module",
+  "scripts": {
+    "test": "node db-test.js",
+    "serve": "node local-server.js"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

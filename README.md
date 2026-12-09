@@ -94,6 +94,26 @@ Each returns a promise of `{ data, error }`. Add an adapter to `ADAPTERS` in
 including how saving merges two devices' work. Nothing else in the site needs
 to change, and the Supabase `<script>` line in `index.html` can be removed.
 
+## Testing locally
+
+The `test/` folder checks the database setup on a real PostgreSQL without
+installing one (it uses PGlite, PostgreSQL compiled to WebAssembly). It needs
+[Node.js](https://nodejs.org) 18 or later.
+
+```
+cd test
+npm install
+npm test        # runs supabase/setup.sql and checks all 45 behaviours
+npm run serve   # the whole site on http://localhost:8848, backed by that database
+```
+
+`npm test` runs every call the way a student's or teacher's browser would,
+including the ones that must be refused (reading the tables directly, a
+wrong staff key, saving to a code that is not on the roster). `npm run serve`
+prints a staff key and keeps everything in memory until it stops.
+`test/local-server.js` is also a small working example of the "your own
+server" backend. None of `test/` is needed to host the site.
+
 ## Files
 
 | File | What it does |
@@ -109,6 +129,9 @@ to change, and the Supabase `<script>` line in `index.html` can be removed.
 | `h3.css` | The look, light and dark |
 | `deco/` | The faint background art for each chapter; `node deco/build-deco.js` rebuilds it |
 | `supabase/setup.sql` | Database setup for the Supabase backend |
+| `test/` | Database checks and a local test server (not needed to host) |
 
-Hallam Secondary College logos are the college's own and are included only
-for the college's use.
+## Licence
+
+Hallam Secondary College may use, host and change this freely: see
+[LICENSE.md](LICENSE.md). The college's name and logos are its own.

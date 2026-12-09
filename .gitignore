@@ -7,3 +7,6 @@ bank-y10.js
 
 .DS_Store
 Thumbs.db
+
+# Test tooling
+test/node_modules/
