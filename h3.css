@@ -252,8 +252,6 @@ textarea, .small-input { width: 100%; font: 15px/1.4 var(--f-mono); color: var(-
 .signin-card #staff-key { text-transform: none; }
 .signin-msg { min-height: 1.4em; margin: 10px 0 0; font-size: 15px; color: var(--muted); }
 .signin-msg.is-error { color: var(--bad); font-weight: 700; }
-.portal-badge { position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); border: 1px solid var(--line); transition: transform .15s; }
-.portal-badge:hover { transform: scale(1.08); }
 
 /* welcome */
 .welcome { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
