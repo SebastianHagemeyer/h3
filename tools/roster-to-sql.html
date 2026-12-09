@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>H3 roster to SQL</title>
+<!-- Turns class lists into SQL that adds the students to H3's database.
+     Open this file straight from disk in any browser: it works offline and
+     nothing is sent anywhere, so student names never leave this computer. -->
+<style>
+  :root { --ink: #16213a; --muted: #5b6680; --line: #d9e0ec; --paper: #f5f7fa; --card: #fff; --accent: #0b2240; --good: #137a4b; --bad: #c0352b; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8edf7; --muted: #9aa6c0; --line: #2a3654; --paper: #0f1524; --card: #172036; --accent: #9db8ec; --good: #5fd09a; --bad: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .lede { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--accent); color: var(--ink); }
+  textarea { width: 100%; min-height: 120px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px/1.45 Consolas, monospace; }
+  #sql { min-height: 260px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  input[type=text] { padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; width: 9rem; text-transform: uppercase; }
+  button { border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; background: var(--accent); color: var(--card); }
+  button.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--line); }
+  .muted { color: var(--muted); font-size: 14px; }
+  .ok { color: var(--good); font-weight: 700; } .bad { color: var(--bad); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  ul.skips { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>H3 roster to SQL</h1>
+  <p class="lede">Turn class lists into SQL that adds the students to H3's database. Works offline: nothing you put here leaves this computer.</p>
+
+  <div class="card">
+    <h2>1. Class lists</h2>
+    <div class="drop" id="drop">Drop Compass enrolment exports here (for example <b>Enrolments - 9IT1A.csv</b>), or click to choose files.<br>
+      <span class="muted">The class comes from the file name.</span></div>
+    <input type="file" id="files" accept=".csv,.txt" multiple hidden>
+    <p class="muted" style="margin:14px 0 6px">Or paste a list from Excel: <b>code, first name, last name, class</b>, one student per line. A heading row is fine.</p>
+    <textarea id="paste" placeholder="ABC0012	Ava	Smith	7A"></textarea>
+    <div class="row" style="margin-top:10px">
+      <label>Class for rows that have none <input type="text" id="cls" placeholder="e.g. 7A" maxlength="20"></label>
+      <button class="ghost" id="clear" type="button">Clear everything</button>
+    </div>
+    <div id="loaded" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Where the database is</h2>
+    <div class="row">
+      <label><input type="radio" name="dialect" value="mysql" checked> MySQL / MariaDB (phpMyAdmin, PHP backend)</label>
+      <label><input type="radio" name="dialect" value="pg"> Supabase (SQL editor)</label>
+    </div>
+    <label style="margin-top:10px" id="createWrap"><input type="checkbox" id="create"> Also create the tables (only if H3 has never run on this database)</label>
+  </div>
+
+  <div class="card">
+    <h2>3. Check</h2>
+    <div id="summary" class="muted">Add a class list above.</div>
+  </div>
+
+  <div class="card">
+    <h2>4. SQL</h2>
+    <textarea id="sql" readonly></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" type="button">Copy</button>
+      <button class="ghost" id="save" type="button">Download .sql</button>
+      <span id="copied" class="muted"></span>
+    </div>
+    <p class="muted" id="howto"></p>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const files = [];          // { name, text }
+
+  // ---- reading ---------------------------------------------------------------
+  // A CSV or tab-separated line into cells, honouring "quoted, cells".
+  function splitLine(line, sep) {
+    const out = []; let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) {
+        if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (c === '"') q = false;
+        else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === sep) { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out.map((s) => s.trim());
+  }
+  function rowsOf(text) {
+    const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+    if (!lines.length) return [];
+    const sep = lines[0].includes("\t") ? "\t" : ",";
+    return lines.map((l) => splitLine(l, sep));
+  }
+  // "Enrolments - 9IT1A.csv", "Enrolments_-_10ITA6_1.csv" -> "9IT1A", "10ITA6"
+  function classFromName(name) {
+    const m = /Enrolments[\s_]*-[\s_]*([A-Za-z0-9]+)/i.exec(name || "");
+    return m ? m[1].toUpperCase() : "";
+  }
+  // Compass writes surnames in capitals. "LALAI SHAH" -> "Lalai Shah",
+  // "O'BRIEN" -> "O'Brien", "SMITH-JONES" -> "Smith-Jones". Mixed case is kept.
+  function nice(s) {
+    s = String(s || "").trim().replace(/\s+/g, " ");
+    if (!s || s !== s.toUpperCase()) return s;
+    return s.toLowerCase().replace(/(^|[\s'\-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  }
+  const clean = (s, n) => String(s || "").replace(/[\u0000-\u001f\\]/g, "").trim().slice(0, n);
+
+  function students() {
+    const byCode = new Map(), skipped = [];
+    const fallback = $("cls").value.trim().toUpperCase();
+    const add = (code, first, last, cls, where) => {
+      code = String(code || "").trim().toUpperCase();
+      cls = clean(String(cls || fallback).toUpperCase(), 20);
+      if (!code && !first && !last) return;
+      if (!/^[A-Z0-9]{3,20}$/.test(code)) { skipped.push(`${where}: "${code || "(no code)"}" is not a student code`); return; }
+      if (!cls) { skipped.push(`${where}: ${code} has no class (fill in "Class for rows that have none")`); return; }
+      byCode.set(code, { code, first: clean(nice(first), 60), last: clean(nice(last), 60), cls });
+    };
+    files.concat(paste()).forEach((f) => {
+      const rows = rowsOf(f.text);
+      if (!rows.length) return;
+      const head = rows[0].map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
+      const col = (...names) => head.findIndex((h) => names.includes(h));
+      const iCode = col("importidentifier", "code", "studentcode", "id");
+      if (iCode !== -1) {                                   // a heading row we understand
+        const iFirst = col("preferredname", "firstname", "first", "givenname");
+        const iLast = col("lastname", "surname", "last", "familyname");
+        const iClass = col("class", "classcode", "group");
+        const fileClass = classFromName(f.name);
+        rows.slice(1).forEach((r, n) => add(r[iCode], r[iFirst], r[iLast], iClass !== -1 && r[iClass] ? r[iClass] : fileClass, `${f.name} line ${n + 2}`));
+      } else {                                              // plain: code, first, last, class
+        rows.forEach((r, n) => {
+          if (n === 0 && !/^[A-Za-z0-9]{3,20}$/.test(r[0] || "")) return;   // a heading we don't know
+          add(r[0], r[1], r[2], r[3] || classFromName(f.name), `${f.name} line ${n + 1}`);
+        });
+      }
+    });
+    return { list: [...byCode.values()].sort((a, b) => (a.cls + a.last + a.first).localeCompare(b.cls + b.last + b.first)), skipped };
+  }
+  const paste = () => ($("paste").value.trim() ? [{ name: "Pasted list", text: $("paste").value }] : []);
+
+  // ---- writing ---------------------------------------------------------------
+  const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+  const stamp = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+
+  const MYSQL_TABLES = `CREATE TABLE IF NOT EXISTS h3_roster (
+  code VARCHAR(20) NOT NULL PRIMARY KEY,
+  first_name VARCHAR(60) NOT NULL DEFAULT '',
+  last_name VARCHAR(60) NOT NULL DEFAULT '',
+  class VARCHAR(20) NOT NULL DEFAULT '',
+  notes_issued INT NOT NULL DEFAULT 0,
+  added_at VARCHAR(32) NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS h3_results (
+  code VARCHAR(20) NOT NULL PRIMARY KEY,
+  sets LONGTEXT NOT NULL,
+  updated_at VARCHAR(32) NOT NULL DEFAULT ''
+);
+
+`;
+
+  function sqlFor(list, dialect, withTables) {
+    if (!list.length) return "";
+    const classes = [...new Set(list.map((s) => s.cls))];
+    const when = stamp();
+    let out = `-- H3 roster: ${list.length} student${list.length === 1 ? "" : "s"} in ${classes.join(", ")}.\n` +
+      `-- Made ${when} by tools/roster-to-sql.html.\n` +
+      `-- Safe to run more than once: a student who is already there gets their name\n` +
+      `-- and class updated, and keeps their green notes and saved work.\n\n`;
+    if (dialect === "mysql" && withTables) out += MYSQL_TABLES;
+    for (let i = 0; i < list.length; i += 200) {
+      const chunk = list.slice(i, i + 200);
+      if (dialect === "mysql") {
+        out += "INSERT INTO h3_roster (code, first_name, last_name, class, added_at) VALUES\n" +
+          chunk.map((s) => `  (${q(s.code)}, ${q(s.first)}, ${q(s.last)}, ${q(s.cls)}, ${q(when)})`).join(",\n") +
+          "\nON DUPLICATE KEY UPDATE first_name = VALUES(first_name), last_name = VALUES(last_name), class = VALUES(class);\n\n";
+      } else {
+        out += "insert into h3_roster (code, first_name, last_name, class) values\n" +
+          chunk.map((s) => `  (${q(s.code)}, ${q(s.first)}, ${q(s.last)}, ${q(s.cls)})`).join(",\n") +
+          "\non conflict (code) do update\n  set first_name = excluded.first_name, last_name = excluded.last_name, class = excluded.class;\n\n";
+      }
+    }
+    return out;
+  }
+
+  function render() {
+    const dialect = document.querySelector("input[name=dialect]:checked").value;
+    $("createWrap").style.display = dialect === "mysql" ? "" : "none";
+    const { list, skipped } = students();
+    $("loaded").textContent = files.length ? "Files: " + files.map((f) => f.name).join(", ") : "";
+    if (!list.length && !skipped.length) {
+      $("summary").innerHTML = '<span class="muted">Add a class list above.</span>';
+    } else {
+      const counts = {};
+      list.forEach((s) => { counts[s.cls] = (counts[s.cls] || 0) + 1; });
+      let h = `<div class="ok">${list.length} student${list.length === 1 ? "" : "s"} ready</div>`;
+      h += "<table><tr><th>Class</th><th>Students</th><th>First few</th></tr>" + Object.keys(counts).map((c) => {
+        const some = list.filter((s) => s.cls === c).slice(0, 3).map((s) => `${s.first} ${s.last} (${s.code})`).join(", ");
+        return `<tr><td>${esc(c)}</td><td>${counts[c]}</td><td>${esc(some)}</td></tr>`;
+      }).join("") + "</table>";
+      if (skipped.length) h += `<div class="bad" style="margin-top:10px">${skipped.length} line${skipped.length === 1 ? "" : "s"} left out:</div><ul class="skips">${skipped.slice(0, 30).map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`;
+      $("summary").innerHTML = h;
+    }
+    $("sql").value = sqlFor(list, dialect, $("create").checked);
+    $("howto").textContent = dialect === "mysql"
+      ? "phpMyAdmin: choose the H3 database, open the SQL tab, paste and press Go."
+      : "Supabase: open the SQL editor in your H3 project, paste and press Run.";
+    $("copied").textContent = "";
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ---- wiring ----------------------------------------------------------------
+  function addFiles(list) {
+    let left = list.length;
+    [...list].forEach((file) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const i = files.findIndex((f) => f.name === file.name);
+        if (i !== -1) files.splice(i, 1);
+        files.push({ name: file.name, text: String(r.result) });
+        if (--left === 0) render();
+      };
+      r.readAsText(file);
+    });
+  }
+  const drop = $("drop");
+  drop.addEventListener("click", () => $("files").click());
+  $("files").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); });
+  ["paste", "cls"].forEach((id) => $(id).addEventListener("input", render));
+  document.querySelectorAll("input[name=dialect], #create").forEach((el) => el.addEventListener("change", render));
+  $("clear").addEventListener("click", () => { files.length = 0; $("paste").value = ""; $("cls").value = ""; render(); });
+  $("copy").addEventListener("click", () => {
+    if (!$("sql").value) return;
+    const done = () => { $("copied").textContent = "Copied."; };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText($("sql").value).then(done, () => { $("sql").select(); document.execCommand("copy"); done(); });
+    else { $("sql").select(); document.execCommand("copy"); done(); }
+  });
+  $("save").addEventListener("click", () => {
+    if (!$("sql").value) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([$("sql").value], { type: "text/plain" }));
+    a.download = "h3-roster.sql";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

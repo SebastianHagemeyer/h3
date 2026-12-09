@@ -72,7 +72,9 @@ A hosted database with a free tier that easily covers a school.
 3. In `config.js`, set `backend: "supabase"` and fill in `supabaseUrl` and
    `supabaseKey` (Project Settings > API, the publishable key).
 4. Open the site, go to `#teacher`, enter the staff key and paste in your
-   class lists from Excel (code, first name, last name, class).
+   class lists from Excel (code, first name, last name, class). Or turn the
+   Compass exports into SQL with `tools/roster-to-sql.html` and run it in the
+   SQL editor.
 
 The publishable key is meant to be public: the database only lets it call
 H3's functions, never read the tables. `setup.sql` explains the security
@@ -135,7 +137,8 @@ server" backend. None of `test/` is needed to host the site.
 | `h3.css` | The look, light and dark |
 | `deco/` | The faint background art for each chapter; `node deco/build-deco.js` rebuilds it |
 | `supabase/setup.sql` | Database setup for the Supabase backend |
-| `server/` | The PHP backend for a school's own web server |
+| `server/` | The PHP backend for a school's own web server (cPanel steps: `server/CPANEL-MYSQL.md`) |
+| `tools/roster-to-sql.html` | Turns Compass class lists into SQL that adds the students (works offline) |
 | `test/` | Database checks and a local test server (not needed to host) |
 
 ## Licence

@@ -23,7 +23,11 @@ no database server) or `pdo_mysql`.
    checks your `config.php` can reach the database. When everything passes,
    delete `selftest.php` or block it.
 5. Open the site, go to `#teacher`, enter a staff key and paste in your class
-   lists from Excel (code, first name, last name, class).
+   lists from Excel (code, first name, last name, class). Or open
+   `tools/roster-to-sql.html` (offline, nothing is uploaded), drop in the
+   Compass exports and run the SQL it gives you in phpMyAdmin.
+
+Step by step for cPanel with MySQL: [CPANEL-MYSQL.md](CPANEL-MYSQL.md).
 
 The tables are created automatically on the first call, with one test student
 (`H3TEST`) so you can try it straight away. Remove that student from the
