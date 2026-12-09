@@ -1,0 +1,2 @@
+# Apache: nothing in this folder (the SQLite database) is served to the web.
+Require all denied

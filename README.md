@@ -54,7 +54,7 @@ by MathJax.
 ## Logins and marks: backends
 
 Everything H3 stores goes through one small object, made in `store.js` from
-the settings in `config.js`. Three ways to run it:
+the settings in `config.js`. Four ways to run it:
 
 ### Local (no server)
 
@@ -78,21 +78,27 @@ The publishable key is meant to be public: the database only lets it call
 H3's functions, never read the tables. `setup.sql` explains the security
 model.
 
-### Your own server
+### Your own web server (PHP)
 
-If the school would rather keep data on its own systems (a PHP and MySQL
-server, Azure, an existing student database), write an adapter. H3 makes
-exactly seven calls, all listed with their inputs and outputs at the top of
-`store.js`:
+`backend: "php"`. Students' data stays on the school's own server, in a
+single SQLite file or a MySQL database. Needs PHP 7.4 or later, which IIS,
+Apache and nginx all run. Copy `server/config.sample.php` to
+`server/config.php`, add the staff keys, and open `server/selftest.php` to
+check everything. Full steps: [server/README.md](server/README.md).
+
+### Something else
+
+To use another platform (ASP.NET, Azure Functions, an existing student
+system), answer the same seven calls:
 
 `h3_signin`, `h3_save`, `h3_is_staff`, `h3_overview`, `h3_add_students`,
 `h3_remove_student`, `h3_set_issued`
 
-Each returns a promise of `{ data, error }`. Add an adapter to `ADAPTERS` in
-`store.js` that sends these to your API, then set `backend` to its name.
-`supabase/setup.sql` is a working reference for what each call should do,
-including how saving merges two devices' work. Nothing else in the site needs
-to change, and the Supabase `<script>` line in `index.html` can be removed.
+Their inputs and outputs are listed at the top of `store.js`. Either answer
+`POST { call, args }` with `{ data, error }` exactly as `server/api.php` does
+(then `backend: "php"` and `apiUrl` work as they are), or add an adapter to
+`ADAPTERS` in `store.js`. `server/api.php` and `supabase/setup.sql` are both
+working references, including how saving merges two devices' work.
 
 ## Testing locally
 
@@ -120,7 +126,7 @@ server" backend. None of `test/` is needed to host the site.
 |---|---|
 | `index.html` | The page |
 | `config.js` | Settings: backend and keys |
-| `store.js` | The backends (local, Supabase, or your own) |
+| `store.js` | The backends (local, Supabase, PHP, or your own) |
 | `h3.js` | Sign-in, sets, saving, teacher view, routes |
 | `checker.js` | Marks every question type |
 | `notes.js` | Green notes for finished chapters |
@@ -129,6 +135,7 @@ server" backend. None of `test/` is needed to host the site.
 | `h3.css` | The look, light and dark |
 | `deco/` | The faint background art for each chapter; `node deco/build-deco.js` rebuilds it |
 | `supabase/setup.sql` | Database setup for the Supabase backend |
+| `server/` | The PHP backend for a school's own web server |
 | `test/` | Database checks and a local test server (not needed to host) |
 
 ## Licence

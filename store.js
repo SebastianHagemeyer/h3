@@ -26,8 +26,10 @@
  * (value typed, correct, attempts, time in ms). Store it as it comes.
  * Codes are compared in upper case.
  *
- * Two backends are built in, picked by config.js:
+ * Three backends are built in, picked by config.js:
  *   "supabase"  the functions in supabase/setup.sql, called with supabase-js
+ *   "php"       server/api.php on the school's own web server (SQLite or
+ *               MySQL); see server/README.md
  *   "local"     everything in this browser's localStorage: no server at all.
  *               For trying H3 out, or one shared classroom computer. The
  *               teacher view only sees students who used THIS browser.
@@ -66,6 +68,20 @@
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
       });
       return { rpc: (name, args) => client.rpc(name, args) };
+    },
+
+    // ---- PHP: server/api.php on the school's own web server -----------------
+    php(cfg) {
+      const url = cfg.apiUrl || "server/api.php";
+      return {
+        rpc: (name, args) => fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ call: name, args: args || {} })
+        })
+          .then((r) => r.json())
+          .catch(() => ({ data: null, error: { message: "H3 can't reach its server right now." } }))
+      };
     },
 
     // ---- Local: this browser only ------------------------------------------

@@ -8,9 +8,12 @@
  * supabase/setup.sql run in it. Data lives in memory and is gone when this
  * stops. The staff key is printed when it starts.
  *
- * It is also a working example of "your own server": the page's config.js is
- * swapped for one whose adapter sends each call to POST /rpc/<name> here,
- * and this server runs it as the anon role, the way Supabase would. */
+ * It speaks exactly what server/api.php speaks (POST server/api.php with
+ * { call, args }, reply { data, error }), and the page's config.js is swapped
+ * for one with backend "php". So it tests the page's PHP adapter end to end,
+ * with this database standing in for the PHP file, and it is a small working
+ * example of "your own server" in another language. Each call runs as the
+ * anon role, the way Supabase would run it. */
 import { PGlite } from "@electric-sql/pglite";
 import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
@@ -64,13 +67,7 @@ function rpc(name, args) {
 }
 
 const TEST_CONFIG = `/* Served by test/local-server.js in place of config.js. */
-window.H3_CONFIG = {
-  adapter: {
-    rpc: (name, args) => fetch("/rpc/" + name, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args || {})
-    }).then((r) => r.json())
-  }
-};
+window.H3_CONFIG = { backend: "php", apiUrl: "server/api.php" };
 `;
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
@@ -78,12 +75,14 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (req.method === "POST" && url.pathname.startsWith("/rpc/")) {
+  if (req.method === "POST" && url.pathname === "/server/api.php") {
     let body = "";
     for await (const chunk of req) body += chunk;
-    let args = {};
-    try { args = JSON.parse(body || "{}"); } catch (e) { /* treat as empty */ }
-    const out = await rpc(url.pathname.slice(5), args);
+    let msg = {};
+    try { msg = JSON.parse(body || "{}"); } catch (e) { /* treat as empty */ }
+    const out = typeof msg.call === "string"
+      ? await rpc(msg.call, msg.args && typeof msg.args === "object" ? msg.args : {})
+      : { data: null, error: { message: "Bad request." } };
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(out));
     return;
