@@ -1,0 +1,114 @@
+# H3, the Hallam Homework Hub
+
+Self-marking maths homework for Years 7 to 10. Students sign in with their
+school code, answer questions that are checked straight away, and get a
+worked-example hint for each type of question. Finishing a chapter earns a
+green note. Teachers see the whole class in one grid.
+
+It is a static website: plain HTML, CSS and JavaScript, with nothing to build
+or install. Any web server can host it.
+
+## Quick start
+
+1. Download or clone this repository.
+2. Serve the folder with any web server, for example
+   `python -m http.server 8000`, then open <http://localhost:8000>.
+3. Sign in with the code **H3TEST**. The teacher view is at `#teacher`; in
+   local mode the staff key is `teacher` (set in `config.js`).
+
+Out of the box it runs in **local mode** (no server) with a small sample
+question bank, so you can see how it works before setting anything up.
+
+## Hosting it for a school
+
+| Step | What to do |
+|---|---|
+| 1. Files | Put this folder on any web server, or GitHub Pages, Netlify, Azure Static Web Apps or an IIS site. It works at a domain root (`h3.example.edu.au`) or in a folder. |
+| 2. Questions | Add the question banks (see below). |
+| 3. Logins and marks | Pick a backend in `config.js` (see below). |
+| 4. Address | Change `https://h3.hallamsc.vic.edu.au/` in `index.html` (link previews and search) if you use a different address. |
+
+## Question banks
+
+The full Years 7 to 10 banks are **not** in this public repository. The
+school gets them separately. Put them next to `index.html`:
+
+| File | Year |
+|---|---|
+| `bank-y7.js` | Year 7 (replaces the sample `bank.js` when it is there) |
+| `bank-y8.js` | Year 8 |
+| `bank-y9.js` | Year 9 |
+| `bank-y10.js` | Year 10 |
+
+All four are in `.gitignore`, so they cannot be pushed to this public
+repository by accident. A missing file just means that year shows no sets. The hint panels
+(`helps*.js`) are already here and match the real banks' question types.
+
+Each bank is one JavaScript file that fills `window.H3_BANK.sets` with sets
+of questions. The sample `bank.js` shows every field. Question `type` is one
+of `numeric`, `text`, `choice`, `ordered`, `list`, `expression`, `brackets`,
+`product`, `expanded`, `placevalue` or `qr`; `checker.js` explains how each
+is marked. Maths in prompts is written in LaTeX between `$` signs and drawn
+by MathJax.
+
+## Logins and marks: backends
+
+Everything H3 stores goes through one small object, made in `store.js` from
+the settings in `config.js`. Three ways to run it:
+
+### Local (no server)
+
+`backend: "local"`. Everything is kept in the browser. Good for trying H3
+out or for one shared classroom computer, but each browser has its own
+students and marks, so a teacher only sees students who used that browser.
+
+### Supabase (recommended)
+
+A hosted database with a free tier that easily covers a school.
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. In its SQL editor, run `supabase/setup.sql`. The last result is your first
+   **staff key**: keep it safe.
+3. In `config.js`, set `backend: "supabase"` and fill in `supabaseUrl` and
+   `supabaseKey` (Project Settings > API, the publishable key).
+4. Open the site, go to `#teacher`, enter the staff key and paste in your
+   class lists from Excel (code, first name, last name, class).
+
+The publishable key is meant to be public: the database only lets it call
+H3's functions, never read the tables. `setup.sql` explains the security
+model.
+
+### Your own server
+
+If the school would rather keep data on its own systems (a PHP and MySQL
+server, Azure, an existing student database), write an adapter. H3 makes
+exactly seven calls, all listed with their inputs and outputs at the top of
+`store.js`:
+
+`h3_signin`, `h3_save`, `h3_is_staff`, `h3_overview`, `h3_add_students`,
+`h3_remove_student`, `h3_set_issued`
+
+Each returns a promise of `{ data, error }`. Add an adapter to `ADAPTERS` in
+`store.js` that sends these to your API, then set `backend` to its name.
+`supabase/setup.sql` is a working reference for what each call should do,
+including how saving merges two devices' work. Nothing else in the site needs
+to change, and the Supabase `<script>` line in `index.html` can be removed.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | The page |
+| `config.js` | Settings: backend and keys |
+| `store.js` | The backends (local, Supabase, or your own) |
+| `h3.js` | Sign-in, sets, saving, teacher view, routes |
+| `checker.js` | Marks every question type |
+| `notes.js` | Green notes for finished chapters |
+| `figures.js` | Draws diagrams for questions from a small spec |
+| `helps*.js` | The "How do I work this out?" panels |
+| `h3.css` | The look, light and dark |
+| `deco/` | The faint background art for each chapter; `node deco/build-deco.js` rebuilds it |
+| `supabase/setup.sql` | Database setup for the Supabase backend |
+
+Hallam Secondary College logos are the college's own and are included only
+for the college's use.

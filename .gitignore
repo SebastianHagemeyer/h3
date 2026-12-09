@@ -1,0 +1,9 @@
+# The real question banks are shared privately, never committed here.
+# Only the sample bank.js is tracked (see README).
+bank-y7.js
+bank-y8.js
+bank-y9.js
+bank-y10.js
+
+.DS_Store
+Thumbs.db
