@@ -107,7 +107,16 @@
     const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
     if (!lines.length) return [];
     const sep = lines[0].includes("\t") ? "\t" : ",";
-    return lines.map((l) => splitLine(l, sep));
+    return lines.map((l) => (l.includes("\t") || l.includes(",") ? splitLine(l, sep) : spaced(l)));
+  }
+  // A line typed with only spaces: code, first name(s), surname, and a class
+  // if the last word starts with a digit (7A, 8MATA, 10ITA).
+  function spaced(line) {
+    const w = line.trim().split(/\s+/);
+    if (w.length < 2 || !/^[A-Za-z]{2,4}\d{2,5}$/.test(w[0])) return [line.trim()];
+    const cls = w.length > 2 && /^\d{1,2}[A-Za-z0-9]{0,10}$/.test(w[w.length - 1]) ? w.pop() : "";
+    const code = w.shift(), last = w.length > 1 ? w.pop() : "";
+    return [code, w.join(" "), last, cls];
   }
   // "Enrolments - 9IT1A.csv", "Enrolments_-_10ITA6_1.csv" -> "9IT1A", "10ITA6"
   function classFromName(name) {
